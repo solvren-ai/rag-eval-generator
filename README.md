@@ -70,21 +70,21 @@ cd rag-eval-generator/Notebook
 You're now ready to explore the lab notebook! You will be guided through connection the notebook to Amazon Bedrock for large language model access.
 
 
-## Run locally on Mac (or on Amazon Bedrock)
+## Run locally (or on Amazon Bedrock)
 
 `run.py` is a script port of the notebook with one CLI for both modes. It builds a RAG evaluation set over public US healthcare regulations instead of Amazon shareholder letters:
 
 - [45 CFR Part 164](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164) (HIPAA Security, Breach Notification and Privacy Rules), eCFR snapshot of 2026-10-06
 - [FDA guidance: Cybersecurity in Medical Devices](https://www.fda.gov/media/119933/download) (Feb 2026)
 
-The pipeline is the same as the notebook's: chunk (1500/100) → question → compressed question → answer → supporting sentences → critique scores → filter. The relevance critique uses a compliance officer / healthcare privacy analyst persona. A third critique, standalone, was added. A **different** model from the generator judges every row, and rows are kept only when all three judge scores are ≥ 4.
+The pipeline is the same as the notebook's: chunk (1500/100) → question → compressed question → answer → supporting sentences → critique scores → filter. The relevance critique uses a compliance officer / healthcare privacy analyst persona. Two critiques were added: standalone and answer correctness. A **different** model from the generator judges every row, and rows are kept only when all four judge scores are ≥ 4.
 
 | Mode | Generator | Judge | Runs on |
 |---|---|---|---|
 | `--local` | `mlx-community/Qwen3-4B-Instruct-2507-4bit` | `mlx-community/Qwen3-8B-4bit` | Apple Silicon via [MLX](https://github.com/ml-explore/mlx-lm) |
 | default (cloud) | `amazon.nova-lite-v1:0` | `us.anthropic.claude-sonnet-5-5` | Amazon Bedrock, boto3 Converse API |
 
-All model calls go through one function (`make_llm`), so both modes share the same pipeline. `generate` and `judge` append one line per chunk to `data/work/`. If a run dies (for example from a Metal out-of-memory error), rerun the same command and it continues from the last saved chunk. A half-written last line is dropped, and judge rows with an unparseable score are redone. Resuming with a different model than the one in `data/work/` is refused; move `data/work/` aside to switch models or modes. `all` runs each stage in its own process, so only one model is in memory at a time.
+All model calls go through one function (`make_llm`), so both modes share the same pipeline. `generate` and `judge` append one line per chunk to `data/work/`. If a run dies (for example from running out of memory), rerun the same command and it continues from the last saved chunk. A half-written last line is dropped, and judge rows with an unparseable score are redone. Resuming with a different model than the one in `data/work/` is refused; move `data/work/` aside to switch models or modes. `all` runs each stage in its own process, so only one model is in memory at a time.
 
 ### Commands
 
@@ -94,7 +94,7 @@ cd rag-eval-generator
 
 # local (Apple Silicon, no cloud)
 uv run run.py all --local                    # sources -> generate -> judge -> filter
-uv run run.py all --local --max-chunks 3     # smoke test (~30 s); filter refuses to shrink committed data/ (--force to overwrite)
+uv run run.py all --local --max-chunks 3     # smoke test; filter refuses to shrink committed data/ (--force to overwrite)
 uv run run.py generate --local               # or stage by stage; rerun to resume
 uv run run.py judge --local
 uv run run.py filter                         # data/unfiltered.jsonl, data/test.jsonl, data/corpus.jsonl
